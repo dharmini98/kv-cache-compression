@@ -55,6 +55,8 @@ def main():
     parser.add_argument("--bits", type=int, nargs="+", default=[4, 3, 2])
     parser.add_argument("--target", choices=["both", "keys", "values"], default="both",
                         help="compress keys, values, or both")
+    parser.add_argument("--center-keys", action="store_true",
+                        help="subtract the mean key before compressing (fixes Qwen's key offset)")
     parser.add_argument("--max-tokens", type=int, default=8192)
     parser.add_argument("--chunk-len", type=int, default=1024)
     args = parser.parse_args()
@@ -80,7 +82,7 @@ def main():
         compressor = TurboQuantMSE(head_dim, bits)          # built once, reused for every chunk
         t0 = time.time()
         ppl = perplexity(model, ids, args.chunk_len,
-                         lambda: TurboQuantCache(compressor, args.target))
+                         lambda: TurboQuantCache(compressor, args.target, args.center_keys))
         bpn = compressor.bits_per_number
         change = 100 * (ppl - baseline) / baseline
         print(f"TurboQuant {bits}-bit ({args.target}): perplexity {ppl:.2f} "
@@ -95,7 +97,8 @@ def main():
               f"{r['perplexity']:>12.2f}{r['change_pct']:>+8.1f}%")
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    out_path = RESULTS_DIR / f"turboquant_perplexity_{args.target}.json"
+    suffix = "_centered" if args.center_keys else ""
+    out_path = RESULTS_DIR / f"turboquant_perplexity_{args.target}{suffix}.json"
     out_path.write_text(json.dumps({
         "model": MODEL_NAME, "dataset": "wikitext-2-raw-v1 test", "tokens": int(ids.shape[1]),
         "chunk_len": args.chunk_len, "target": args.target, "results": rows}, indent=2))

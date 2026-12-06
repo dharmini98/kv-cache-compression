@@ -1,0 +1,41 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "dataset": "wikitext-2-raw-v1 test",
+  "tokens": 8192,
+  "chunk_len": 1024,
+  "target": "both",
+  "results": [
+    {
+      "method": "none",
+      "bits": 16,
+      "bits_per_number": 16.0,
+      "x_smaller_than_fp16": 1.0,
+      "perplexity": 18.95572974325657,
+      "change_pct": 0.0
+    },
+    {
+      "method": "turboquant_mse",
+      "bits": 4,
+      "bits_per_number": 4.25,
+      "x_smaller_than_fp16": 3.764705882352941,
+      "perplexity": 29.659028271156437,
+      "change_pct": 56.46471369274256
+    },
+    {
+      "method": "turboquant_mse",
+      "bits": 3,
+      "bits_per_number": 3.25,
+      "x_smaller_than_fp16": 4.923076923076923,
+      "perplexity": 90.83233383575346,
+      "change_pct": 379.18141409494785
+    },
+    {
+      "method": "turboquant_mse",
+      "bits": 2,
+      "bits_per_number": 2.25,
+      "x_smaller_than_fp16": 7.111111111111111,
+      "perplexity": 387.27731630414047,
+      "change_pct": 1943.0620268887985
+    }
+  ]
+}
