@@ -1,0 +1,36 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "dtype": "torch.float32",
+  "method": "none (baseline)",
+  "perplexity": {
+    "dataset": "wikitext-2-raw-v1 test",
+    "tokens": 8184,
+    "chunk_len": 1024,
+    "value": 18.95572974325657
+  },
+  "kv_cache": {
+    "bytes_per_token": 24576,
+    "measured": [
+      {
+        "tokens": 128,
+        "kv_bytes": 3145728,
+        "kv_mb": 3.0
+      },
+      {
+        "tokens": 512,
+        "kv_bytes": 12582912,
+        "kv_mb": 12.0
+      },
+      {
+        "tokens": 1024,
+        "kv_bytes": 25165824,
+        "kv_mb": 24.0
+      },
+      {
+        "tokens": 2048,
+        "kv_bytes": 50331648,
+        "kv_mb": 48.0
+      }
+    ]
+  }
+}
