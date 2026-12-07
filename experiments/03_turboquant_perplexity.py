@@ -57,6 +57,8 @@ def main():
                         help="compress keys, values, or both")
     parser.add_argument("--center-keys", action="store_true",
                         help="subtract the mean key before compressing (fixes Qwen's key offset)")
+    parser.add_argument("--skip-layers", type=int, nargs="*", default=[],
+                        help="layer numbers to leave uncompressed, e.g. --skip-layers 0")
     parser.add_argument("--max-tokens", type=int, default=8192)
     parser.add_argument("--chunk-len", type=int, default=1024)
     args = parser.parse_args()
@@ -66,6 +68,8 @@ def main():
     model.eval()
     cfg = model.config
     head_dim = getattr(cfg, "head_dim", None) or cfg.hidden_size // cfg.num_attention_heads
+    num_layers = cfg.num_hidden_layers
+    compress_layers = [layer for layer in range(num_layers) if layer not in args.skip_layers]
     ids = load_wikitext_ids(tokenizer, args.max_tokens)
 
     rows = []
@@ -82,8 +86,14 @@ def main():
         compressor = TurboQuantMSE(head_dim, bits)          # built once, reused for every chunk
         t0 = time.time()
         ppl = perplexity(model, ids, args.chunk_len,
-                         lambda: TurboQuantCache(compressor, args.target, args.center_keys))
-        bpn = compressor.bits_per_number
+                         lambda: TurboQuantCache(compressor, args.target, args.center_keys,
+                                                 compress_layers))
+        # honest memory: uncompressed layers, keys or values stay at 16 bits
+        layer_avg = (len(compress_layers) * compressor.bits_per_number
+                     + (num_layers - len(compress_layers)) * 16) / num_layers
+        key_bits = layer_avg if args.target in ("both", "keys") else 16
+        value_bits = layer_avg if args.target in ("both", "values") else 16
+        bpn = (key_bits + value_bits) / 2
         change = 100 * (ppl - baseline) / baseline
         print(f"TurboQuant {bits}-bit ({args.target}): perplexity {ppl:.2f} "
               f"({change:+.1f}%)  ({time.time() - t0:.0f} s)")
@@ -98,6 +108,8 @@ def main():
 
     RESULTS_DIR.mkdir(exist_ok=True)
     suffix = "_centered" if args.center_keys else ""
+    if args.skip_layers:
+        suffix += "_skip" + "-".join(str(layer) for layer in args.skip_layers)
     out_path = RESULTS_DIR / f"turboquant_perplexity_{args.target}{suffix}.json"
     out_path.write_text(json.dumps({
         "model": MODEL_NAME, "dataset": "wikitext-2-raw-v1 test", "tokens": int(ids.shape[1]),
