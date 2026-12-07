@@ -1,0 +1,56 @@
+{
+  "skip_layers": [
+    0
+  ],
+  "center_keys": true,
+  "results": [
+    {
+      "tokens": 1024,
+      "bits": 4,
+      "fp16_bytes": 12582912,
+      "stored_bytes": 3733248,
+      "measured_x": 3.370499897140506,
+      "calculated_x": 3.375824175824176
+    },
+    {
+      "tokens": 1024,
+      "bits": 3,
+      "fp16_bytes": 12582912,
+      "stored_bytes": 2979584,
+      "measured_x": 4.223043216771201,
+      "calculated_x": 4.231404958677686
+    },
+    {
+      "tokens": 1024,
+      "bits": 2,
+      "fp16_bytes": 12582912,
+      "stored_bytes": 2225920,
+      "measured_x": 5.6529039677975845,
+      "calculated_x": 5.66789667896679
+    },
+    {
+      "tokens": 4096,
+      "bits": 4,
+      "fp16_bytes": 50331648,
+      "stored_bytes": 14915328,
+      "measured_x": 3.3744915297873437,
+      "calculated_x": 3.375824175824176
+    },
+    {
+      "tokens": 4096,
+      "bits": 3,
+      "fp16_bytes": 50331648,
+      "stored_bytes": 11900672,
+      "measured_x": 4.2293114203971,
+      "calculated_x": 4.231404958677686
+    },
+    {
+      "tokens": 4096,
+      "bits": 2,
+      "fp16_bytes": 50331648,
+      "stored_bytes": 8886016,
+      "measured_x": 5.664141050387485,
+      "calculated_x": 5.66789667896679
+    }
+  ]
+}
