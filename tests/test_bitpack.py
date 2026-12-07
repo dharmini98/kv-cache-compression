@@ -46,10 +46,31 @@ def test_memory_on_kv_shaped_codes():
           f"({fp16_bytes / packed.numel():.2f}x smaller than fp16)")
     assert packed.numel() == codes.numel() * 3 // 8
 
+def test_fast_path_matches_general_path():
+    """The fast path must produce byte-for-byte the same result as the general path."""
+    import time
+    torch.manual_seed(0)
+    for bits in (1, 2, 4, 8):
+        codes = torch.randint(0, 2**bits, (1, 2, 333, 64), dtype=torch.uint8)
+        assert torch.equal(pack(codes, bits), pack(codes, bits, fast=False)), f"{bits}-bit bytes differ"
+    print("  fast path gives identical bytes to the general path (1, 2, 4, 8 bits)")
+
+    shape = (1, 2, 4096, 64)                     # one layer's keys for 4,096 tokens
+    packed = pack(torch.randint(0, 16, shape, dtype=torch.uint8), 4)
+    timings = {}
+    for fast in (False, True):
+        unpack(packed, 4, shape, fast=fast)      # warm-up
+        start = time.perf_counter()
+        for _ in range(10):
+            unpack(packed, 4, shape, fast=fast)
+        timings[fast] = (time.perf_counter() - start) / 10 * 1000
+    print(f"  4-bit unpack, 4,096 tokens: general {timings[False]:.2f} ms, fast {timings[True]:.2f} ms "
+          f"({timings[False] / timings[True]:.0f}x faster)")
 
 if __name__ == "__main__":
     test_roundtrip_all_bit_widths()
     test_known_bit_layout()
     test_rejects_codes_that_do_not_fit()
     test_memory_on_kv_shaped_codes()
+    test_fast_path_matches_general_path()
     print("All tests passed")

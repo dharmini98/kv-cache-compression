@@ -3,47 +3,47 @@
   "results": [
     {
       "tokens": 512,
-      "model_ms": 71.87419998808764,
-      "normal_cache_ms": 1.4748999965377152,
-      "store_write_ms": 10.441299993544817,
-      "store_read_ms": 100.86909998790361,
-      "read_unpack_ms": 60.105200012912974,
-      "read_decompress_ms": 17.693800007691607,
-      "prompt_compress_ms": 69.88060000003316,
-      "overhead_vs_model_pct": 154.8683672303788
+      "model_ms": 91.44540000124834,
+      "normal_cache_ms": 2.142300014384091,
+      "store_write_ms": 7.742300018435344,
+      "store_read_ms": 76.60980001674034,
+      "read_unpack_ms": 32.09890000289306,
+      "read_decompress_ms": 23.95450000767596,
+      "prompt_compress_ms": 36.460199975408614,
+      "overhead_vs_model_pct": 92.24313091093065
     },
     {
       "tokens": 1024,
-      "model_ms": 92.67610000097193,
-      "normal_cache_ms": 2.3985999869182706,
-      "store_write_ms": 11.371900007361546,
-      "store_read_ms": 146.38609997928143,
-      "read_unpack_ms": 88.17819997784682,
-      "read_decompress_ms": 25.541999988490716,
-      "prompt_compress_ms": 106.56650000601076,
-      "overhead_vs_model_pct": 170.2251173549475
+      "model_ms": 105.52159999497235,
+      "normal_cache_ms": 3.6057000106666237,
+      "store_write_ms": 9.719099994981661,
+      "store_read_ms": 94.47710000677034,
+      "read_unpack_ms": 45.64419999951497,
+      "read_decompress_ms": 35.123700014082715,
+      "prompt_compress_ms": 54.14390002260916,
+      "overhead_vs_model_pct": 98.74395385088599
     },
     {
       "tokens": 2048,
-      "model_ms": 302.23620001925156,
-      "normal_cache_ms": 23.489899991545826,
-      "store_write_ms": 33.48299997742288,
-      "store_read_ms": 803.9127000083681,
-      "read_unpack_ms": 613.5678999999072,
-      "read_decompress_ms": 136.42460000119172,
-      "prompt_compress_ms": 710.2970999840181,
-      "overhead_vs_model_pct": 277.06664520413216
+      "model_ms": 104.03359998599626,
+      "normal_cache_ms": 4.110699985176325,
+      "store_write_ms": 9.054499998455867,
+      "store_read_ms": 65.56670001009479,
+      "read_unpack_ms": 45.517299993662164,
+      "read_decompress_ms": 38.02850001375191,
+      "prompt_compress_ms": 60.219000006327406,
+      "overhead_vs_model_pct": 71.72798020888949
     },
     {
       "tokens": 4096,
-      "model_ms": 510.0749999983236,
-      "normal_cache_ms": 36.44179998082109,
-      "store_write_ms": 34.932699985802174,
-      "store_read_ms": 1407.793499995023,
-      "read_unpack_ms": 1255.1896999939345,
-      "read_decompress_ms": 193.08060000184923,
-      "prompt_compress_ms": 1343.0716999864671,
-      "overhead_vs_model_pct": 282.8458952086589
+      "model_ms": 131.4245999965351,
+      "normal_cache_ms": 8.915099984733388,
+      "store_write_ms": 10.801199998240918,
+      "store_read_ms": 106.94309999234974,
+      "read_unpack_ms": 41.53230000520125,
+      "read_decompress_ms": 58.0822000047192,
+      "prompt_compress_ms": 115.512199990917,
+      "overhead_vs_model_pct": 89.5907615421275
     }
   ]
 }
