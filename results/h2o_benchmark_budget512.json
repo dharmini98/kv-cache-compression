@@ -1,0 +1,41 @@
+{
+  "budget": 512,
+  "results": [
+    {
+      "tokens": 512,
+      "sdpa_full_ms": 83.69799994397908,
+      "full_cache_mb": 12.140625,
+      "eager_full_ms": 86.1849999637343,
+      "h2o_model_ms": 85.07179998559877,
+      "h2o_bookkeeping_ms": 7.676500012166798,
+      "h2o_cache_mb": 12.1875
+    },
+    {
+      "tokens": 1024,
+      "sdpa_full_ms": 80.08250000420958,
+      "full_cache_mb": 24.140625,
+      "eager_full_ms": 95.19629995338619,
+      "h2o_model_ms": 93.10700005153194,
+      "h2o_bookkeeping_ms": 10.837200039532036,
+      "h2o_cache_mb": 12.1875
+    },
+    {
+      "tokens": 2048,
+      "sdpa_full_ms": 91.99549996992573,
+      "full_cache_mb": 48.140625,
+      "eager_full_ms": 115.00620003789663,
+      "h2o_model_ms": 93.1286999839358,
+      "h2o_bookkeeping_ms": 10.448399989400059,
+      "h2o_cache_mb": 12.1875
+    },
+    {
+      "tokens": 4096,
+      "sdpa_full_ms": 105.78389995498583,
+      "full_cache_mb": 96.140625,
+      "eager_full_ms": 157.37960004480556,
+      "h2o_model_ms": 95.05389997502789,
+      "h2o_bookkeeping_ms": 9.027099993545562,
+      "h2o_cache_mb": 12.1875
+    }
+  ]
+}
