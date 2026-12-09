@@ -7,6 +7,7 @@ from transformers import DynamicCache
 
 from .turboquant import TurboQuantMSE
 
+from .eviction import EvictingKVStore
 
 class TurboQuantCache(DynamicCache):
     """A DynamicCache that passes new keys and values through TurboQuant before storing them.
@@ -55,3 +56,36 @@ class TurboQuantCache(DynamicCache):
         if self.target in ("both", "values"):
             value_states = self.compressor.roundtrip(value_states)
         return super().update(key_states, value_states, layer_idx, *args, **kwargs)
+
+
+
+class EvictionCache(DynamicCache):
+    """DynamicCache that keeps at most `budget` tokens per layer, chosen by an eviction policy."""
+
+    def __init__(self, policy, budget: int):
+        super().__init__()
+        self.store = EvictingKVStore(policy, budget)
+        self._seen = {}
+        self.compressed_calls = 0
+
+    def update(self, key_states, value_states, layer_idx, *args, **kwargs):
+        self.compressed_calls += 1
+        start = self._seen.get(layer_idx, 0)
+        self.store.append(layer_idx, key_states, value_states, start)
+        self._seen[layer_idx] = start + key_states.shape[2]
+        super().update(key_states, value_states, layer_idx, *args, **kwargs)
+        return self._mirror(layer_idx)
+
+    def _mirror(self, layer_idx):
+        # keep Hugging Face's own layer in sync so its length and mask bookkeeping match
+        keys, values = self.store.get(layer_idx)
+        self.layers[layer_idx].keys, self.layers[layer_idx].values = keys, values
+        return keys, values
+
+    def after_step(self, attentions=None):
+        """Credit attention (if given), then evict over-budget tokens in every layer."""
+        for layer_idx in range(len(self.layers)):
+            if attentions is not None:
+                self.store.add_attention(layer_idx, attentions[layer_idx])
+            self.store.evict(layer_idx)
+            self._mirror(layer_idx)
