@@ -1,0 +1,105 @@
+"""Tests for the paged KV store"""
+import sys
+from pathlib import Path
+
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from kvcompress.paged import BlockAllocator, PagedKVStore
+
+LAYERS, HEADS, DIM = 2, 2, 4
+
+
+def make_store(num_blocks=8, block_size=16):
+    return PagedKVStore(LAYERS, num_blocks, block_size, HEADS, DIM)
+
+
+def append(store, seq_id, n):
+    """Append n random tokens to every layer; return what was written per layer."""
+    slots = store.reserve(seq_id, n)
+    written = []
+    for layer in range(LAYERS):
+        k, v = torch.randn(1, HEADS, n, DIM), torch.randn(1, HEADS, n, DIM)
+        store.write(slots, layer, k, v)
+        written.append((k, v))
+    return written
+
+
+def joined(chunks, layer, which):
+    return torch.cat([chunk[layer][which] for chunk in chunks], dim=2)
+
+
+def test_allocator_free_list_and_ref_counts():
+    alloc = BlockAllocator(3)
+    blocks = [alloc.allocate() for _ in range(3)]
+    try:
+        alloc.allocate()
+        raise AssertionError("expected MemoryError")
+    except MemoryError:
+        pass
+    alloc.share(blocks[0])
+    alloc.release(blocks[0])
+    assert alloc.num_free == 0
+    alloc.release(blocks[0])
+    assert alloc.num_free == 1
+    print("  allocator: hands out blocks, refuses when full, frees only at ref count 0")
+
+
+def test_append_and_read_across_blocks():
+    store = make_store()
+    store.add_sequence("a")
+    chunks = [append(store, "a", 20)] + [append(store, "a", 1) for _ in range(17)]
+    for layer in range(LAYERS):
+        k, v = store.read("a", layer)
+        assert torch.equal(k, joined(chunks, layer, 0)) and torch.equal(v, joined(chunks, layer, 1))
+    assert store.stats()["blocks_used"] == 3
+    print(f"  37 tokens stored in 3 blocks {store.tables['a']} and read back exactly")
+
+
+def test_fork_shares_blocks_and_copy_on_write():
+    store = make_store()
+    store.add_sequence("parent")
+    prompt = append(store, "parent", 20)
+    store.fork("parent", "child")
+    assert store.stats()["blocks_used"] == 2
+    new = append(store, "child", 1)
+    p, c = store.tables["parent"], store.tables["child"]
+    assert c[0] == p[0] and c[1] != p[1]
+    assert store.stats()["blocks_used"] == 3
+    for layer in range(LAYERS):
+        assert torch.equal(store.read("parent", layer)[0], joined([prompt], layer, 0))
+        assert torch.equal(store.read("child", layer)[0], joined([prompt, new], layer, 0))
+    print(f"  fork shared blocks {p}; copy-on-write gave the child {c}; parent unchanged")
+
+
+def test_free_returns_every_block():
+    store = make_store()
+    store.add_sequence("parent")
+    append(store, "parent", 20)
+    store.fork("parent", "child")
+    append(store, "child", 5)
+    store.free_sequence("parent")
+    store.free_sequence("child")
+    assert store.stats()["blocks_free"] == 8 and all(c == 0 for c in store.allocator.ref_counts)
+    print("  after freeing all sequences: every block back on the free list, no leaks")
+
+
+def test_out_of_memory_changes_nothing():
+    store = make_store(num_blocks=2)
+    store.add_sequence("a")
+    try:
+        store.reserve("a", 40)
+        raise AssertionError("expected MemoryError")
+    except MemoryError:
+        pass
+    assert store.lengths["a"] == 0 and store.stats()["blocks_free"] == 2
+    print("  request too big: refused before changing any state")
+
+
+if __name__ == "__main__":
+    test_allocator_free_list_and_ref_counts()
+    test_append_and_read_across_blocks()
+    test_fork_shares_blocks_and_copy_on_write()
+    test_free_returns_every_block()
+    test_out_of_memory_changes_nothing()
+    print("All tests passed")

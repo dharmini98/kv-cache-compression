@@ -14,6 +14,16 @@ class BlockAllocator:
     def num_free(self) -> int:
         return len(self._free)
 
+    def allocate(self) -> int:
+        if not self._free:
+            raise MemoryError("out of KV cache blocks")
+        block = self._free.pop()
+        self.ref_counts[block] = 1
+        return block
+
+    def share(self, block: int) -> None:
+        self.ref_counts[block] += 1
+
     def release(self, block: int) -> None:
         self.ref_counts[block] -= 1
         if self.ref_counts[block] == 0:
