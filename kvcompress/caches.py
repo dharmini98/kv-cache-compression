@@ -89,3 +89,26 @@ class EvictionCache(DynamicCache):
                 self.store.add_attention(layer_idx, attentions[layer_idx])
             self.store.evict(layer_idx)
             self._mirror(layer_idx)
+
+
+
+class PagedCache(DynamicCache):
+    """DynamicCache for one conversation whose keys/values live in a shared PagedKVStore."""
+
+    def __init__(self, store, seq_id):
+        super().__init__()
+        self.store = store
+        self.seq_id = seq_id
+        store.add_sequence(seq_id)
+        self._slots = None
+        self.compressed_calls = 0
+
+    def update(self, key_states, value_states, layer_idx, *args, **kwargs):
+        self.compressed_calls += 1
+        if layer_idx == 0:
+            self._slots = self.store.reserve(self.seq_id, key_states.shape[2])
+        self.store.write(self._slots, layer_idx, key_states, value_states)
+        super().update(key_states, value_states, layer_idx, *args, **kwargs)
+        keys, values = self.store.read(self.seq_id, layer_idx)
+        self.layers[layer_idx].keys, self.layers[layer_idx].values = keys, values
+        return keys, values
