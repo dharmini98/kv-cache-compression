@@ -107,7 +107,7 @@ class PagedCache(DynamicCache):
         self.compressed_calls += 1
         if layer_idx == 0:
             self._slots = self.store.reserve(self.seq_id, key_states.shape[2])
-        self.store.write(self._slots, layer_idx, key_states, value_states)
+        self.store.write(self._slots, layer_idx, key_states, value_states, seq_id=self.seq_id)
         super().update(key_states, value_states, layer_idx, *args, **kwargs)
         keys, values = self.store.read(self.seq_id, layer_idx)
         self.layers[layer_idx].keys, self.layers[layer_idx].values = keys, values

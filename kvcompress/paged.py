@@ -1,4 +1,4 @@
-"""Paged KV cache: fixed-size blocks in a shared pool with per-sequence block tables"""
+"""Paged KV cache: fixed-size blocks in a shared pool with per-sequence block tables."""
 import torch
 
 
@@ -37,11 +37,23 @@ class PagedKVStore:
                  head_dim: int, dtype=torch.float32):
         self.block_size = block_size
         self.allocator = BlockAllocator(num_blocks)
+        self._make_pools(num_layers, num_blocks, block_size, kv_heads, head_dim, dtype)
+        self.tables = {}
+        self.lengths = {}
+
+    def _make_pools(self, num_layers, num_blocks, block_size, kv_heads, head_dim, dtype):
         shape = (num_layers, num_blocks, kv_heads, block_size, head_dim)
         self.keys = torch.zeros(shape, dtype=dtype)
         self.values = torch.zeros(shape, dtype=dtype)
-        self.tables = {}
-        self.lengths = {}
+
+    def _pools(self):
+        return [self.keys, self.values]
+
+    def _on_fork(self, parent_id, child_id) -> None:
+        pass
+
+    def _on_free(self, seq_id) -> None:
+        pass
 
     def add_sequence(self, seq_id) -> None:
         if seq_id in self.tables:
@@ -57,11 +69,13 @@ class PagedKVStore:
             self.allocator.share(block)
         self.tables[child_id] = list(self.tables[parent_id])
         self.lengths[child_id] = self.lengths[parent_id]
+        self._on_fork(parent_id, child_id)
 
     def free_sequence(self, seq_id) -> None:
         for block in self.tables.pop(seq_id):
             self.allocator.release(block)
         del self.lengths[seq_id]
+        self._on_free(seq_id)
 
     def reserve(self, seq_id, num_tokens: int):
         """Make room for num_tokens new tokens and return their (block, offset) slots."""
@@ -82,31 +96,33 @@ class PagedKVStore:
 
     def _copy_on_write(self, block: int) -> int:
         new_block = self.allocator.allocate()
-        self.keys[:, new_block] = self.keys[:, block]
-        self.values[:, new_block] = self.values[:, block]
+        for pool in self._pools():
+            pool[:, new_block] = pool[:, block]
         self.allocator.release(block)
         return new_block
 
-    def write(self, slots, layer_idx: int, keys: torch.Tensor, values: torch.Tensor) -> None:
+    def write(self, slots, layer_idx: int, keys: torch.Tensor, values: torch.Tensor, seq_id=None) -> None:
         """keys/values: (1, kv_heads, num_tokens, head_dim), one per slot."""
         blocks = torch.tensor([b for b, _ in slots])
         offsets = torch.tensor([o for _, o in slots])
         self.keys[layer_idx][blocks, :, offsets] = keys[0].permute(1, 0, 2).to(self.keys.dtype)
         self.values[layer_idx][blocks, :, offsets] = values[0].permute(1, 0, 2).to(self.values.dtype)
 
+    def _gather(self, pool: torch.Tensor, table: torch.Tensor, n: int) -> torch.Tensor:
+        """Lay a sequence's blocks end to end: (kv_heads, n, ...)."""
+        blocks = pool[table]
+        heads = blocks.shape[1]
+        order = (1, 0, *range(2, blocks.dim()))
+        return blocks.permute(*order).reshape(heads, -1, *blocks.shape[3:])[:, :n]
+
     def read(self, seq_id, layer_idx: int):
         """Gather a sequence's blocks in order: (1, kv_heads, length, head_dim)."""
-        table = torch.tensor(self.tables[seq_id])
-        n = self.lengths[seq_id]
-        out = []
-        for pool in (self.keys[layer_idx], self.values[layer_idx]):
-            blocks = pool[table]                                  # (blocks, heads, block_size, dim)
-            heads, dim = blocks.shape[1], blocks.shape[3]
-            out.append(blocks.permute(1, 0, 2, 3).reshape(heads, -1, dim)[:, :n].unsqueeze(0))
-        return out[0], out[1]
+        table, n = torch.tensor(self.tables[seq_id]), self.lengths[seq_id]
+        return (self._gather(self.keys[layer_idx], table, n).unsqueeze(0),
+                self._gather(self.values[layer_idx], table, n).unsqueeze(0))
 
     def bytes_per_block(self) -> int:
-        return 2 * self.keys[:, 0].numel() * self.keys.element_size()
+        return sum(pool[:, 0].numel() * pool.element_size() for pool in self._pools())
 
     def stats(self) -> dict:
         used = self.allocator.num_blocks - self.allocator.num_free
