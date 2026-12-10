@@ -1,0 +1,51 @@
+{
+  "tokens": 2048,
+  "block_size": 32,
+  "results": [
+    {
+      "method": "none (full cache)",
+      "memory_pct": 100.0,
+      "perplexity": 10.12072269307336
+    },
+    {
+      "method": "H2O, budget > text (sanity)",
+      "memory_pct": 100.0,
+      "perplexity": 10.12072269307336
+    },
+    {
+      "method": "H2O, 512 tokens",
+      "memory_pct": 25.0,
+      "perplexity": 12.34531580912952
+    },
+    {
+      "method": "StreamingLLM, 512 tokens",
+      "memory_pct": 25.0,
+      "perplexity": 15.044874030043932
+    },
+    {
+      "method": "H2O, 256 tokens",
+      "memory_pct": 12.5,
+      "perplexity": 15.328691059534533
+    },
+    {
+      "method": "StreamingLLM, 256 tokens",
+      "memory_pct": 12.5,
+      "perplexity": 17.761716722635544
+    },
+    {
+      "method": "H2O, 128 tokens",
+      "memory_pct": 6.25,
+      "perplexity": 18.262444386396623
+    },
+    {
+      "method": "StreamingLLM, 128 tokens",
+      "memory_pct": 6.25,
+      "perplexity": 20.319330859114924
+    },
+    {
+      "method": "TurboQuant 4-bit (centered, skip 0)",
+      "memory_pct": 29.622395833333332,
+      "perplexity": 10.719930920411507
+    }
+  ]
+}
