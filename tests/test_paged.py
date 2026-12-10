@@ -96,10 +96,35 @@ def test_out_of_memory_changes_nothing():
     print("  request too big: refused before changing any state")
 
 
+def test_many_conversations_interleaved():
+    store = make_store(num_blocks=12, block_size=4)
+    written = {name: [] for name in "ABC"}
+    for name in "ABC":
+        store.add_sequence(name)
+    for step in range(6):                             # A, B and C take turns adding tokens
+        for name, n in zip("ABC", (3, 2, 1)):
+            written[name].append(append(store, name, n))
+    print(f"  interleaved tables: A {store.tables['A']}, B {store.tables['B']}, C {store.tables['C']}")
+    for name in "ABC":
+        for layer in range(LAYERS):
+            assert torch.equal(store.read(name, layer)[0], joined(written[name], layer, 0)), name
+
+    freed = set(store.tables["B"])
+    store.free_sequence("B")                          # B finishes in the middle
+    store.add_sequence("D")
+    written["D"] = [append(store, "D", 10)]           # D needs 3 blocks
+    assert set(store.tables["D"]) <= freed            # reuses B's freed gaps
+    for name in "ACD":
+        for layer in range(LAYERS):
+            assert torch.equal(store.read(name, layer)[0], joined(written[name], layer, 0)), name
+    print(f"  B freed {sorted(freed)}; new conversation D reused {store.tables['D']}; A and C untouched")
+
+
 if __name__ == "__main__":
     test_allocator_free_list_and_ref_counts()
     test_append_and_read_across_blocks()
     test_fork_shares_blocks_and_copy_on_write()
     test_free_returns_every_block()
     test_out_of_memory_changes_nothing()
+    test_many_conversations_interleaved()
     print("All tests passed")
