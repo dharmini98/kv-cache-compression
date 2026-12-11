@@ -85,6 +85,17 @@ def test_bytes_per_block():
     print(f"  bytes per block: float16 {fp16:,} vs 4-bit TurboQuant {store.bytes_per_block():,} ({ratio:.2f}x smaller)")
     assert ratio > 3.5
 
+def test_compressed_write_requires_seq_id():
+    store = PagedTurboQuantStore(TurboQuantMSE(8, 4), 2, 4, 4, 1, 8)
+    store.add_sequence("a")
+    slots = store.reserve("a", 2)
+    k = torch.randn(1, 1, 2, 8)
+    try:
+        store.write(slots, 1, k, k)
+    except ValueError:
+        print("  compressed write without seq_id: refused")
+        return
+    raise AssertionError("expected ValueError when seq_id is missing")
 
 if __name__ == "__main__":
     test_matches_unpaged_turboquant()
