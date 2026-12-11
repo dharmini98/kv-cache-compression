@@ -1,0 +1,16 @@
+{
+  "perplexity": {
+    "full": 9.270693493349313,
+    "turboquant_fake": 9.672530060277746,
+    "paged_turboquant": 9.80065720749101,
+    "paged_turboquant_layer0_fp32": 9.71520979284813
+  },
+  "bytes_per_block": {
+    "fp16": 196608,
+    "paged_turboquant": 58240
+  },
+  "conversations_in_1gb": {
+    "paged": 102,
+    "paged_turboquant": 368
+  }
+}
