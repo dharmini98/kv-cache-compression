@@ -9,11 +9,12 @@ from .turboquant import TurboQuantMSE
 class PagedTurboQuantStore(PagedKVStore):
 
     def __init__(self, compressor: TurboQuantMSE, num_layers: int, num_blocks: int, block_size: int,
-                 kv_heads: int, head_dim: int, skip_layers=(0,)):
+                 kv_heads: int, head_dim: int, skip_layers=(0,), raw_dtype=torch.float16):
         if head_dim * compressor.bits % 8:
             raise ValueError("head_dim * bits must be a multiple of 8")
         self.compressor = compressor
         self.skip_layers = sorted(skip_layers)
+        self.raw_dtype = raw_dtype
         self.key_means = {}
         super().__init__(num_layers, num_blocks, block_size, kv_heads, head_dim)
 
@@ -25,7 +26,7 @@ class PagedTurboQuantStore(PagedKVStore):
         raw = (len(self.skip_layers), num_blocks, kv_heads, block_size, head_dim)
         codes = (len(compressed), num_blocks, kv_heads, block_size, head_dim * self.compressor.bits // 8)
         norms = (len(compressed), num_blocks, kv_heads, block_size)
-        self.raw_keys, self.raw_values = (torch.zeros(raw, dtype=torch.float16) for _ in range(2))
+        self.raw_keys, self.raw_values = (torch.zeros(raw, dtype=self.raw_dtype) for _ in range(2))
         self.code_keys, self.code_values = (torch.zeros(codes, dtype=torch.uint8) for _ in range(2))
         self.norm_keys, self.norm_values = (torch.zeros(norms, dtype=torch.float16) for _ in range(2))
 
@@ -61,8 +62,8 @@ class PagedTurboQuantStore(PagedKVStore):
         k, v = keys[0].permute(1, 0, 2).float(), values[0].permute(1, 0, 2).float()
         kind, i = self._where[layer_idx]
         if kind == "raw":
-            self.raw_keys[i][blocks, :, offsets] = k.half()
-            self.raw_values[i][blocks, :, offsets] = v.half()
+            self.raw_keys[i][blocks, :, offsets] = k.to(self.raw_dtype)
+            self.raw_values[i][blocks, :, offsets] = v.to(self.raw_dtype)
             return
         if (seq_id, layer_idx) not in self.key_means:
             self.key_means[(seq_id, layer_idx)] = k.mean(dim=0).to(torch.float16)
