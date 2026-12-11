@@ -1,7 +1,7 @@
 """Tests for the paged KV store"""
 import sys
 from pathlib import Path
-
+import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -119,6 +119,33 @@ def test_many_conversations_interleaved():
             assert torch.equal(store.read(name, layer)[0], joined(written[name], layer, 0)), name
     print(f"  B freed {sorted(freed)}; new conversation D reused {store.tables['D']}; A and C untouched")
 
+def test_blocks_needed_matches_reserve():
+    store = PagedKVStore(1, 8, 4, 1, 2)
+    store.add_sequence("a")
+    for n in (3, 1, 5, 4):
+        expected = store.blocks_needed("a", n)
+        before = store.allocator.num_free
+        store.reserve("a", n)
+        assert before - store.allocator.num_free == expected
+
+
+def test_blocks_needed_counts_copy_on_write():
+    store = PagedKVStore(1, 8, 4, 1, 2)
+    store.add_sequence("p")
+    store.reserve("p", 6)
+    store.fork("p", "c")
+    assert store.blocks_needed("c", 1) == 1
+    before = store.allocator.num_free
+    store.reserve("c", 1)
+    assert before - store.allocator.num_free == 1
+
+
+def test_blocks_needed_does_not_change_state():
+    store = PagedKVStore(1, 2, 4, 1, 2)
+    store.add_sequence("a")
+    assert store.blocks_needed("a", 100) == 25
+    assert store.allocator.num_free == 2
+    assert store.tables["a"] == [] and store.lengths["a"] == 0
 
 if __name__ == "__main__":
     test_allocator_free_list_and_ref_counts()

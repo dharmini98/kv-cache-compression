@@ -77,14 +77,24 @@ class PagedKVStore:
         del self.lengths[seq_id]
         self._on_free(seq_id)
 
+    def _last_block_shared(self, seq_id) -> bool:
+        table, length = self.tables[seq_id], self.lengths[seq_id]
+        return bool(length % self.block_size) and self.allocator.ref_counts[table[-1]] > 1
+
+    def blocks_for_tokens(self, num_tokens: int) -> int:
+        return -(-num_tokens // self.block_size)
+
+    def blocks_needed(self, seq_id, num_tokens: int) -> int:
+        """Free blocks reserve(seq_id, num_tokens) would take, without changing any state."""
+        grow = self.blocks_for_tokens(self.lengths[seq_id] + num_tokens) - len(self.tables[seq_id])
+        return grow + self._last_block_shared(seq_id)
+
     def reserve(self, seq_id, num_tokens: int):
         """Make room for num_tokens new tokens and return their (block, offset) slots."""
+        if self.blocks_needed(seq_id, num_tokens) > self.allocator.num_free:
+            raise MemoryError("out of KV cache blocks")  # checked before changing any state
         table, start = self.tables[seq_id], self.lengths[seq_id]
-        partial_shared = bool(start % self.block_size) and self.allocator.ref_counts[table[-1]] > 1
-        new_blocks = -(-(start + num_tokens) // self.block_size) - len(table)
-        if new_blocks + partial_shared > self.allocator.num_free:
-            raise MemoryError("out of KV cache blocks")      # checked before changing any state
-        if partial_shared:
+        if self._last_block_shared(seq_id):
             table[-1] = self._copy_on_write(table[-1])
         slots = []
         for pos in range(start, start + num_tokens):
