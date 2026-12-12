@@ -65,6 +65,8 @@ class PagedTurboQuantStore(PagedKVStore):
             self.raw_keys[i][blocks, :, offsets] = k.to(self.raw_dtype)
             self.raw_values[i][blocks, :, offsets] = v.to(self.raw_dtype)
             return
+        if seq_id is None:
+            raise ValueError("seq_id is required for compressed layers")
         if (seq_id, layer_idx) not in self.key_means:
             self.key_means[(seq_id, layer_idx)] = k.mean(dim=0).to(torch.float16)
         mean = self.key_means[(seq_id, layer_idx)].float()

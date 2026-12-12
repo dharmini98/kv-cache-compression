@@ -102,4 +102,5 @@ if __name__ == "__main__":
     test_skipped_layer_is_float16_exact()
     test_fork_and_copy_on_write_with_compressed_blocks()
     test_bytes_per_block()
+    test_compressed_write_requires_seq_id()
     print("All tests passed")

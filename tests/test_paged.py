@@ -127,6 +127,7 @@ def test_blocks_needed_matches_reserve():
         before = store.allocator.num_free
         store.reserve("a", n)
         assert before - store.allocator.num_free == expected
+    print("  blocks_needed: predicted exactly what reserve took for 3, 1, 5, 4 tokens")
 
 
 def test_blocks_needed_counts_copy_on_write():
@@ -138,7 +139,7 @@ def test_blocks_needed_counts_copy_on_write():
     before = store.allocator.num_free
     store.reserve("c", 1)
     assert before - store.allocator.num_free == 1
-
+    print("  blocks_needed: counts the extra block copy-on-write needs after a fork")
 
 def test_blocks_needed_does_not_change_state():
     store = PagedKVStore(1, 2, 4, 1, 2)
@@ -146,6 +147,7 @@ def test_blocks_needed_does_not_change_state():
     assert store.blocks_needed("a", 100) == 25
     assert store.allocator.num_free == 2
     assert store.tables["a"] == [] and store.lengths["a"] == 0
+    print("  blocks_needed: answers without changing any state")
 
 if __name__ == "__main__":
     test_allocator_free_list_and_ref_counts()
@@ -154,4 +156,7 @@ if __name__ == "__main__":
     test_free_returns_every_block()
     test_out_of_memory_changes_nothing()
     test_many_conversations_interleaved()
+    test_blocks_needed_matches_reserve()
+    test_blocks_needed_counts_copy_on_write()
+    test_blocks_needed_does_not_change_state()
     print("All tests passed")
